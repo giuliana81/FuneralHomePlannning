@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta
+      content="Clear, compassionate funeral education and planning resources."
+      name="description"
+    />
+    <meta content="#563D50" name="theme-color" />
+    <title>Contact Us | Ever Guide</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600;700&amp;family=Lato:wght@400;700;900&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer="" src="script.js"></script>
+      <script defer src="navigation.js"></script>
+      <script defer src="contact-form.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main"> Skip to content </a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a aria-label="Ever Guide home" class="brand" href="index.html">
+          <img alt="" src="everguide_logo.png" />
+          <span class="brand-text">
+            EVER GUIDE
+            <small> FUNERAL EDUCATION &amp; PLANNING </small>
+          </span>
+        </a>
+        <button
+          aria-controls="primary-nav"
+          aria-expanded="false"
+          class="menu-toggle"
+          type="button"
+        >
+          ☰
+          <span class="sr-only"> Toggle navigation </span>
+        </button>
+        <nav aria-label="Main navigation" class="nav-links" id="primary-nav">
+          <a href="index.html">Home</a>
+          <div class="nav-group">
+            <button class="nav-trigger" type="button" aria-expanded="false">Learn <span aria-hidden="true">▾</span></button>
+            <div class="nav-dropdown">
+              <a href="resources.html">Resources</a>
+              <a href="next.html">Where to Begin</a>
+            </div>
+          </div>
+          <div class="nav-group">
+            <button class="nav-trigger" type="button" aria-expanded="false">Plan <span aria-hidden="true">▾</span></button>
+            <div class="nav-dropdown">
+              <a href="budget.html">Budget</a>
+              <a href="preplan.html">Pre-Plan</a>
+              <a href="arrange.html">Build a Plan</a>
+            </div>
+          </div>
+          <a href="find.html">Find Funeral Homes</a>
+          <div class="nav-group">
+            <button class="nav-trigger" type="button" aria-expanded="false">About <span aria-hidden="true">▾</span></button>
+            <div class="nav-dropdown">
+              <a href="about.html">Our Mission</a>
+              <a href="creators.html">Creators</a>
+            </div>
+          </div>
+          <div class="nav-group">
+            <button class="nav-trigger" type="button" aria-expanded="false">My Planning Space <span aria-hidden="true">▾</span></button>
+            <div class="nav-dropdown">
+              <a href="planner.html">Checklist</a>
+              <a href="account.html">Saved</a>
+            </div>
+          </div>
+          <a href="contact.html">Contact Us</a>
+          <a class="nav-login" href="login.html">Log In</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="wrap section">
+        <div class="page-heading">
+          <span class="eyebrow"> GET IN TOUCH </span>
+          <h1>Contact Us</h1>
+          <p class="lead">
+            We&rsquo;re building a clearer way to learn about funeral planning.
+          </p>
+        </div>
+        <div class="contact-grid">
+          <div class="contact-card">
+            <h2>Help us improve</h2>
+            <p>
+              We welcome feedback on confusing topics, missing educational
+              resources, accessibility issues, or technical problems.
+            </p>
+            <form id="contact-form" class="contact-form">
+              <label for="fullName">Full name</label>
+              <input id="fullName" name="fullName" autocomplete="name" required />
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" autocomplete="email" required />
+              <label for="topic">Reason for contacting us</label>
+              <select id="topic" name="topic" required>
+                <option value="">Choose a topic</option>
+                <option>General question</option>
+                <option>Website feedback</option>
+                <option>Funeral planning resources</option>
+                <option>Partnership inquiry</option>
+                <option>Other</option>
+              </select>
+              <label for="message">Message</label>
+              <textarea id="message" name="message" rows="6" required></textarea>
+              <button class="button" type="submit">Prepare Message</button>
+              <p class="small">Preview only: an official email inbox is not configured yet. Your message will not be sent.</p>
+              <p id="contact-status" role="status"></p>
+              <textarea id="contact-preview" rows="8" readonly hidden aria-label="Prepared message"></textarea>
+            </form>
+            <div class="callout">
+              <strong> Do not share confidential information </strong>
+              <p>
+                Please don't send Social Security numbers, death certificates,
+                account information, or other personal records through
+                unverified channels.
+              </p>
+            </div>
+          </div>
+          <div class="contact-card">
+            <h2>Need help right now?</h2>
+            <p>
+              If someone has just passed away, contact the relevant hospital,
+              hospice, emergency service, or local authority for the appropriate
+              immediate instructions.
+            </p>
+            <p>
+              For emotional crisis support in the United States, call or text
+              <strong> 988 </strong>
+              . If there is immediate danger, call emergency services.
+            </p>
+            <a class="text-link" href="funeral-planning.html">
+              Read the first-steps guide &rarr;
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <div>
+          <strong> Ever Guide </strong>
+          <p>Clarity for life's hardest decisions.</p>
+          <p class="muted">
+            Independent educational resource &middot; Version 1.1
+          </p>
+        </div>
+        <div>
+          <strong> Explore </strong>
+          <a href="resources.html"> Resource library </a>
+          <a href="planner.html"> Planning checklist </a>
+          <a href="budget.html"> Budget worksheet </a>
+        </div>
+        <div>
+          <strong> Information </strong>
+          <a href="about.html"> Our mission </a>
+          <a href="contact.html"> Contact Us </a>
+          <a href="privacy.html"> Privacy &amp; limitations </a>
+        </div>
+      </div>
+      <div class="wrap footer-bottom">
+        &copy; 2026 Ever Guide. Information is educational, not legal,
+        financial, medical, or funeral-director advice. State and provider
+        requirements differ.
+      </div>
+    </footer>
+  </body>
+</html>
