@@ -14,7 +14,7 @@ async function api(path,method='GET',body){
 }
 function status(msg,bad=false){const s=$('#status');if(s){s.textContent=msg;s.classList.toggle('eg-error',bad)}}
 function title(h,d){return '<div class="eg-heading"><div><h1>'+e(h)+'</h1><p>'+e(d)+'</p></div></div>'}
-function field(label,name,value='',type='text',required=false){return '<label>'+e(label)+'<input name="'+name+'" type="'+type+'" value="'+e(value)+'" '+(required?'required ':'')+(type==='number'?'min="0" step="0.01"':'maxlength="160"')+'></label>'}
+function field(label,name,value='',type='text',required=false){return '<label>'+e(label)+'<input name="'+name+'" type="'+type+'" value="'+e(value)+'" '+(required?'required ':'')+(type==='number'?'min="0" step="0.01"':type==='password'?'maxlength="128"':type==='email'?'maxlength="254" autocomplete="email"':'maxlength="160"')+'></label>'}
 function area(label,name,value=''){return '<label>'+e(label)+'<textarea name="'+name+'" maxlength="3000">'+e(value)+'</textarea></label>'}
 function select(label,name,opts,value=''){return '<label>'+e(label)+'<select name="'+name+'">'+opts.map(o=>'<option '+(o===value?'selected':'')+'>'+e(o)+'</option>').join('')+'</select></label>'}
 function panel(h,inner){return '<section class="eg-panel"><h2>'+e(h)+'</h2>'+inner+'</section>'}
@@ -25,19 +25,63 @@ async function save(next){if(saving)return;saving=true;try{const result=await ap
 function change(key,value){return save({...data,[key]:value})}
 function add(key,value){return change(key,[...get(key),{id:id(),...value}])}
 function download(name,body,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function auth(register=false){
- app.innerHTML='<div class="eg-auth">'+title(register?'Create a development account':'Welcome to your planning space','Private local development workspace')+'<div class="eg-notice">This is a local development build. Use fictional names and a unique test password. Real email verification and password recovery are not enabled.</div>'+form('auth',(register?field('Display name','name','','text',true):'')+field('Email','email','','email',true)+field('Password (12+ characters for registration)','password','','password',true),register?'Create account':'Sign in')+'<p><button class="quiet" id="toggle-auth">'+(register?'Already have an account? Sign in':'Create a development account')+'</button></p><a href="saved-local.html">View Version 1 browser-saved plans</a><p id="status" role="status" class="eg-status"></p></div>';
- $('#toggle-auth').onclick=()=>auth(!register);
- $('[data-form=auth]').onsubmit=async ev=>{ev.preventDefault();try{await api(register?'register':'login','POST',Object.fromEntries(new FormData(ev.target)));await init()}catch(err){status(err.message,true)}};
+const authNotice='<div class="eg-notice">Development preview. Use test accounts only. In local outbox mode, open the email file in data/mail-outbox to find your link. No real email is sent unless SMTP is configured.</div>';
+const authStatus='<p id="status" role="status" aria-live="polite" class="eg-status"></p>';
+function authForm(key,operation){
+ const f=$('[data-form='+key+']');
+ f.onsubmit=async ev=>{
+  ev.preventDefault();const button=f.querySelector('button[type=submit]');button.disabled=true;
+  try{await operation(Object.fromEntries(new FormData(f)))}catch(err){status(err.message,true)}finally{button.disabled=false}
+ };
 }
-async function init(){try{me=await api('me');spaces=await api('spaces');let sid=Number(sessionStorage.getItem('eg-space'));await load(spaces.some(s=>s.id===sid)?sid:spaces[0]?.id)}catch(err){me=null;auth()}}
+function clearAuthState(){me=null;current=null;spaces=[];data={};sessionStorage.removeItem('eg-space')}
+function auth(register=false,message=''){
+ app.innerHTML='<div class="eg-auth">'+title(register?'Create your account':'Welcome to your planning space','Private local development workspace')+authNotice+form('auth',(register?field('Display name','name','','text',true):'')+field('Email','email','','email',true)+field(register?'Password (12–128 characters)':'Password','password','','password',true),register?'Create account':'Sign in')+'<p><button class="quiet" id="toggle-auth">'+(register?'Already have an account? Sign in':'Create an account')+'</button></p><p><button type="button" class="quiet" id="forgot">Forgot password?</button> <button type="button" class="quiet" id="resend">Resend verification</button></p><a href="saved-local.html">View Version 1 browser-saved plans</a>'+authStatus+'</div>';
+ $('#toggle-auth').onclick=()=>auth(!register);$('#forgot').onclick=()=>requestLink('forgot');$('#resend').onclick=()=>requestLink('resend');
+ authForm('auth',async v=>{
+  await api(register?'register':'login','POST',v);
+  if(register){auth(false,'If this is a new account, a verification link has been requested. Open the link before signing in.');return}
+  await init();
+ });
+ if(message)status(message);
+}
+function requestLink(kind,message=''){
+ const resend=kind==='resend';
+ app.innerHTML='<div class="eg-auth">'+title(resend?'Resend verification':'Recover your password','Enter your account email to request a new link.')+authNotice+form('request-link',field('Email','email',me?.email||'','email',true),resend?'Send verification link':'Send password reset link')+'<p><button type="button" class="quiet" id="return-auth">Back</button></p>'+authStatus+'</div>';
+ $('#return-auth').onclick=()=>init();
+ authForm('request-link',async v=>{const result=await api(resend?'resend-verification':'forgot-password','POST',v);status(result.message)});
+ if(message)status(message);
+}
+function pendingVerification(){
+ app.innerHTML='<div class="eg-auth">'+title('Verify your email','Confirm your address before opening your planning space.')+authNotice+'<p>Signed in as '+e(me.email)+'.</p><div class="eg-actions"><button id="resend-pending">Resend verification</button><button class="quiet" id="check-verification">I have verified my email</button><button class="quiet" id="signout">Sign out</button></div>'+authStatus+'</div>';
+ $('#resend-pending').onclick=()=>requestLink('resend');$('#check-verification').onclick=()=>init();
+ $('#signout').onclick=async()=>{try{await api('logout','POST',{});clearAuthState();auth()}catch(err){status(err.message,true)}};
+}
+function tokenPage(kind,token){
+ // Remove the token from the browser URL immediately, retaining it only in this closure.
+ history.replaceState(null,'',location.pathname);
+ const verify=kind==='verify';
+ app.innerHTML='<div class="eg-auth">'+title(verify?'Confirm your email':'Choose a new password',verify?'Confirm your EverGuide account email.':'Choose a unique password of 12–128 characters.')+form('token',verify?'':field('New password','password','','password',true)+field('Confirm new password','confirm_password','','password',true),verify?'Verify email':'Reset password')+'<p><button class="quiet" type="button" id="return-auth">Cancel</button></p>'+authStatus+'</div>';
+ $('#return-auth').onclick=()=>init();
+ authForm('token',async values=>{
+  if(!verify&&values.password!==values.confirm_password)throw Error('Passwords do not match.');
+  await api(verify?'verify-email':'reset-password','POST',{token,...values});
+  if(verify){await init();status('Email verified. You can now sign in.')}
+  else{clearAuthState();auth(false,'Password reset. Sign in with your new password.')}
+ });
+}
+async function init(){
+ const match=location.hash.match(/^#(verify|reset)=([A-Za-z0-9_-]+)$/);
+ if(match){tokenPage(match[1],match[2]);return}
+ try{me=await api('me');if(!me.email_verified){current=null;pendingVerification();return}spaces=await api('spaces');let sid=Number(sessionStorage.getItem('eg-space'));await load(spaces.some(s=>s.id===sid)?sid:spaces[0]?.id)}catch(err){clearAuthState();auth()}
+}
 async function load(sid){if(!sid)return;current=await api('spaces/'+sid);sessionStorage.setItem('eg-space',sid);data=current.data;route=location.hash.slice(1)||'dashboard';render()}
 function render(){
  const items=current.kind==='professional'?navPro:navFamily;
  if(!items.some(x=>x[0]===route))route='dashboard';
  app.innerHTML='<div class="eg-heading"><div><span class="eg-tag">'+(current.kind==='family'?'Family planning':'Professional preview')+'</span><h1>'+e(current.name)+'</h1><p>Welcome, '+e(me.name)+'. Take this one step at a time.</p></div><div class="eg-actions"><button class="quiet" id="signout">Sign out</button></div></div><div class="eg-notice">Development preview — all records must be fictional. Shared workspaces are visible to their members.</div><div class="eg-shell"><aside class="eg-sidebar"><label>Workspace<select id="space-select">'+spaces.map(s=>'<option value="'+s.id+'" '+(s.id===current.id?'selected':'')+'>'+e(s.name)+'</option>').join('')+'</select></label><nav aria-label="Workspace navigation">'+items.map(([r,h])=>'<a href="#'+r+'" '+(r===route?'aria-current="page"':'')+'>'+h+'</a>').join('')+'</nav></aside><div><div id="screen">'+screen()+'</div><p id="status" role="status" class="eg-status"></p></div></div>';
  $('#space-select').onchange=async ev=>{try{location.hash='dashboard';await load(Number(ev.target.value))}catch(err){status(err.message,true)}};
- $('#signout').onclick=async()=>{try{await api('logout','POST',{});me=null;current=null;auth()}catch(err){status(err.message,true)}};
+ $('#signout').onclick=async()=>{try{await api('logout','POST',{});clearAuthState();auth()}catch(err){status(err.message,true)}};
  bind();
 }
 function screen(){
@@ -65,7 +109,7 @@ function bind(){
   ev.preventDefault();const key=f.dataset.form;const v=Object.fromEntries(new FormData(f));
   try{
    if(key==='new-space'||key==='join'){const r=await api(key==='join'?'join':'spaces','POST',v);spaces=await api('spaces');location.hash='dashboard';await load(r.id);return}
-   if(key==='delete-account'){if(!confirm('Permanently delete this development account and all owned workspaces? Shared records in other workspaces remain.'))return;await api('delete-account','POST',v);me=null;current=null;auth();return}
+   if(key==='delete-account'){if(!confirm('Permanently delete this development account and all owned workspaces? Shared records in other workspaces remain.'))return;await api('delete-account','POST',v);clearAuthState();auth();return}
    if(['arrangement','budget','legacy','memorial'].includes(key))await change(key,v);
    else if(['tasks','aftercare'].includes(key))await change(key,[...defaultList(key),{...v,done:false,id:id()}]);
    else await add(key,v);
@@ -93,7 +137,7 @@ function bind(){
  document.querySelectorAll('.kiosk-choice').forEach(b=>b.onchange=kiosk);
  if($('#clear-kiosk'))$('#clear-kiosk').onclick=()=>{document.querySelectorAll('.kiosk-choice').forEach(b=>b.checked=false);kiosk()};
 }
-window.addEventListener('hashchange',()=>{if(me&&current){route=location.hash.slice(1)||'dashboard';render()}});
+window.addEventListener('hashchange',()=>{if(/^#(verify|reset)=/.test(location.hash)){init();return}if(me&&current){route=location.hash.slice(1)||'dashboard';render()}});
 $('#gentle').onclick=()=>{const on=document.body.classList.toggle('gentle');$('#gentle').setAttribute('aria-pressed',String(on));$('#gentle').textContent=on?'Standard mode':'Gentle mode';localStorage.setItem('eg-gentle',String(on))};
 if(localStorage.getItem('eg-gentle')==='true'){$('#gentle').setAttribute('aria-pressed','true');$('#gentle').textContent='Standard mode';document.body.classList.add('gentle')}
 init();
