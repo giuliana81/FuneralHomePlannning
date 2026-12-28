@@ -8,7 +8,7 @@ Built from Giuliana's supplied `Version 1.zip`, preserving the original Mulberry
 2. Install Python 3.11 or newer if it isn't already installed. In the VS Code terminal, check `py --version`.
 3. Run `py server.py` from the folder containing server.py. Or double-click `START_WINDOWS.bat`.
 4. Open **http://127.0.0.1:8000** in your browser. Keep the terminal open while using EverGuide.
-5. Create a development account with a fictional email (for example family@example.test) and a unique test password at least 12 characters long. No email is sent.
+5. Create a development account with a fictional email (for example family@example.test) and a unique test password at least 12 characters long. Open the newest verification message in `data/mail-outbox/` (an .eml file), open its link, confirm your email, then sign in. No real email is sent by default. Existing accounts must also verify; their planning data is retained.
 6. For the funeral professional prototype: open the Planning Space → Settings → Create a workspace → choose professional. Switch between workspaces using the dropdown.
 7. For testing family collaboration on this same computer: open a second browser profile or private window, create another fictional account, generate a single-use invitation from Family Circle, and enter that code in the second account's Settings → Join an existing workspace. The invitation is valid for 24 hours.
 
@@ -24,7 +24,8 @@ No npm, external packages or API keys are required; the backend uses the Python 
 - `public/compass.html`, `compass.js` — free interactive guidance and educational search.
 - `public/education.html`, `education.js` — searchable topic library.
 - `server.py` — local HTTP API, password hashing, sessions, SQLite, workspace membership and invitations.
-- `tests/test_api.py` — end-to-end API tests using an isolated temporary database.
+- `account_mail.py` — local outbox and optional TLS-protected SMTP test delivery.
+- `tests/test_api.py` / `tests/test_auth.py` — end-to-end API tests using an isolated temporary database and mail outbox.
 - `tests/test_render.cjs` — JavaScript template smoke tests; requires Node.js only.
 - `FEATURE_MATRIX.md` — implemented, partial and unimplemented scope by version.
 - `data/` — created at runtime, contains the local database; excluded from the delivered ZIP.
@@ -38,19 +39,45 @@ The original V1 budget, checklists, saved funeral homes and arrangement builder 
 From the project root:
 
 ```
-py tests/test_api.py
+py -m unittest discover -s tests -v
 node tests/test_render.cjs
 ```
 
-The API test covers account registration and login, access rejection, CSRF validation, persisted records, optimistic concurrency, single-use invitations, shared editing, access revocation, professional workspace creation, logout and account deletion. JS files passed syntax checks, workspace template smoke tests passed, and static internal links were checked. A real browser-rendering test was attempted but could not run because the available Chromium launcher had no browser executable. Desktop/mobile visual validation and manual end-to-end browser interaction remain necessary.
+The tests cover email verification, resend, expired/reused links, password reset, session revocation, request throttling, account registration and login, access rejection, CSRF validation, persisted records, optimistic concurrency, single-use invitations, shared editing, access revocation, professional workspace creation, logout and account deletion. JS files passed syntax checks, workspace template smoke tests passed, and static internal links were checked. A Playwright browser test is included in tests/test_auth_browser.cjs; run with Playwright and Chromium installed (set CHROMIUM_PATH if necessary). It could not run in the current environment because the Chromium executable is missing. Desktop/mobile visual validation and manual end-to-end browser interaction remain necessary.
+
+## Test account email verification and password recovery
+
+1. Register a fictional account. Open the newest `.eml` in `data/mail-outbox/` using a mail app or text editor.
+2. Open the verification link in the same browser, press **Verify email**, and sign in. If a link expires or you lose it, request another with **Resend verification**.
+3. Sign out, choose **Forgot password?**, enter the test email, and open the newest reset message. Choose and confirm a new password.
+4. Sign in with the new password. Old passwords and existing sessions no longer work.
+
+Messages are queued locally and should appear shortly. If a text editor displays MIME-encoded long lines, read the message in an email client or decode the latest file with Python:
+
+```powershell
+py -c "from email import policy; from email.parser import BytesParser; from pathlib import Path; p=max(Path('data/mail-outbox').glob('*.eml'),key=lambda x:x.stat().st_mtime); print(BytesParser(policy=policy.default).parsebytes(p.read_bytes()).get_body().get_content())"
+```
+
+The local outbox is not a production email service and contains sensitive one-use links. Never share, commit, or upload it. Delete old messages after testing. A resend invalidates prior links; verification lasts 24 hours and password recovery lasts 30 minutes. Existing SQLite accounts are migrated in place as unverified; back up the database privately before running the new version.
+
+### Optional real SMTP test (not production)
+
+Only after choosing a test sender and SMTP provider, set these environment variables in your local terminal or secret manager (never in Git):
+
+- `EVERGUIDE_MAIL_MODE=smtp`
+- `EVERGUIDE_SMTP_HOST`, `EVERGUIDE_SMTP_USER`, `EVERGUIDE_SMTP_PASSWORD`, `EVERGUIDE_SMTP_FROM`
+- `EVERGUIDE_SMTP_TRANSPORT=ssl` (default port 465) or `starttls` (explicitly set `EVERGUIDE_SMTP_PORT=587` if your provider requires it).
+- The configured base URL must still be a local loopback address, so links work on the development machine only.
+
+No delivery provider is configured or verified by this update. Production needs a verified sending domain, real public HTTPS URL, monitored durable delivery, retry handling and a production server.
 
 ## Safety and launch limitations
 
 **Development build only. Do not use real client information, medical information, financial accounts, legal documents or sensitive identifiers. Do not deploy this server publicly.**
 
-- Server binds to loopback only. Local HTTP is not production HTTPS.
+- Server binds to loopback only, validates API host and origin, and rejects non-development mode. Local HTTP is not production HTTPS. Python http.server is not recommended for production. See PRODUCTION_SECURITY.md.
 - Passwords use scrypt hashes and per-account salts; cookie-based sessions expire after eight hours, writes require the local Origin and CSRF token, and workspace membership is checked by the server.
-- SQLite is not encrypted at rest, and shared members have full workspace read/edit access. Owner-level access controls cover invitations and revocation. Production needs independent security review, full access roles, logging, encryption, secure file processing, retention policy, backup and recovery, email verification, recovery and MFA.
+- SQLite is not encrypted at rest, and shared members have full workspace read/edit access. Owner-level access controls cover invitations and revocation. Production needs independent security review, full access roles, logging, encryption, secure file processing, retention policy, backup and recovery, verified live email delivery and MFA.
 - Professional workspaces are self-created demonstrations, not verified businesses. No real client intake transmission, live bookings, billing, payments, e-signatures, external messages or integrations are performed.
 - Document inventory tracks statuses only; it is intentionally not a document upload vault.
 - The education guide is rule-based, not generative AI. The memorial is a private editable/printable draft, not a public memorial page. The funeral-home map is the original external search, not a verified directory. Cost estimates are user-entered, not quoted prices.
