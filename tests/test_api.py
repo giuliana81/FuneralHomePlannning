@@ -1,5 +1,5 @@
 """End-to-end local HTTP integration tests using temporary SQLite data."""
-import json,os,subprocess,sys,tempfile,time,unittest
+import json,os,subprocess,sys,tempfile,time,unittest,re
 from pathlib import Path
 from urllib.request import Request,build_opener,HTTPCookieProcessor
 from urllib.error import HTTPError
@@ -18,12 +18,27 @@ class Client:
         return json.loads(raw)
     def register(self,email):
         self.call('/api/register','POST',{'name':email,'email':email,'password':'testing-password-123'})
+        token=TestEverGuide.mail_token(email,'verify')
+        self.call('/api/verify-email','POST',{'token':token})
+        self.call('/api/login','POST',{'email':email,'password':'testing-password-123'})
         self.csrf=self.call('/api/me')['csrf']
 class TestEverGuide(unittest.TestCase):
     @classmethod
+    def mail_token(cls,email,purpose,exclude=None):
+        for _ in range(100):
+            for p in Path(cls.temp.name,'outbox').glob('*.eml'):
+                from email import policy
+                from email.parser import BytesParser
+                msg=BytesParser(policy=policy.default).parsebytes(p.read_bytes())
+                if msg['To']!=email: continue
+                match=re.search(r'#'+purpose+r'=([A-Za-z0-9_-]{43})',msg.get_body().get_content())
+                if match and match[1]!=exclude: return match[1]
+            time.sleep(.05)
+        raise AssertionError('No expected test email')
+    @classmethod
     def setUpClass(cls):
         cls.temp=tempfile.TemporaryDirectory()
-        cls.server=subprocess.Popen([sys.executable,str(ROOT/'server.py')],env={**os.environ,'PORT':str(PORT),'EVERGUIDE_DB':str(Path(cls.temp.name)/'test.db')},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        cls.server=subprocess.Popen([sys.executable,str(ROOT/'server.py')],env={**os.environ,'PORT':str(PORT),'EVERGUIDE_DB':str(Path(cls.temp.name)/'test.db'),'EVERGUIDE_OUTBOX':str(Path(cls.temp.name)/'outbox'),'EVERGUIDE_MAIL_MODE':'outbox','EVERGUIDE_ENV':'development','EVERGUIDE_BASE_URL':BASE},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for i in range(50):
             try:
                 Client().call('/api/me',expect=401); break
