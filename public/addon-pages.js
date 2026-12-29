@@ -196,9 +196,7 @@
         </p>
       </div>
       <div class="notice">
-        Directory preview: results are powered by Google Maps. Ever Guide has
-        not independently verified funeral homes, prices, religious
-        accommodations, or staff.
+        Search preview: selected preferences and ZIP code are sent to Google Maps when you update the map. These are search terms, not verified provider filters. Confirm services, pricing, accessibility, and availability directly with each funeral home.
       </div>
       <form id="home-search" class="choice-panel">
         <h2>Start your search</h2>
@@ -216,7 +214,11 @@
               <option value="">All services</option>
               <option>Burial</option>
               <option>Cremation</option>
+              <option>Direct cremation</option>
+              <option>Traditional funeral</option>
+              <option>Direct burial</option>
               <option>Green burial</option>
+              <option>Celebration of life</option>
               <option>Memorial service</option>
               <option>Religious funeral service</option>
             </select></label
@@ -230,12 +232,48 @@
               <option>Buddhist</option>
               <option>Nonreligious</option>
               <option>Other</option>
-            </select></label
-          >
+            </select></label>
+          <label>Provider type<select id="directory-type">
+            <option value="">Any provider</option>
+            <option value="funeral home">Funeral home</option>
+            <option value="cremation provider">Cremation provider</option>
+            <option value="cemetery">Cemetery</option>
+            <option value="memorial chapel">Memorial chapel</option>
+            <option value="green burial cemetery">Green burial cemetery</option>
+          </select></label>
+          <label>Accessibility or language<select id="directory-access">
+            <option value="">Any accommodation</option>
+            <option value="wheelchair accessible">Wheelchair access</option>
+            <option value="accessible parking">Accessible parking</option>
+            <option value="hearing accessibility">Hearing accommodations</option>
+            <option value="Spanish speaking">Spanish-speaking staff</option>
+            <option value="Arabic speaking">Arabic-speaking staff</option>
+            <option value="multilingual staff">Multilingual staff</option>
+          </select></label>
+          <label>Special arrangements<select id="directory-special">
+            <option value="">Any arrangements</option>
+            <option value="veteran funeral services">Veteran services</option>
+            <option value="preplanning">Preplanning</option>
+            <option value="out of state transportation">Out-of-state transportation</option>
+            <option value="home funeral">Home funeral support</option>
+            <option value="livestream memorial">Livestreaming</option>
+            <option value="family owned funeral home">Family-owned provider</option>
+          </select></label>
+          <label>Cost considerations<select id="directory-cost">
+            <option value="">Any pricing</option>
+            <option value="affordable">Affordable options</option>
+            <option value="payment plans">Payment plans</option>
+            <option value="general price list">General Price List</option>
+          </select></label>
+          <label>Availability<select id="directory-availability">
+            <option value="">Any availability</option>
+            <option value="24 hour funeral service">24-hour assistance</option>
+            <option value="weekend appointments">Weekend appointments</option>
+          </select></label>
         </div>
-        <button class="button" type="submit">
-          Update map
-        </button>
+        <p class="small">Leave any field blank if you prefer not to share that preference with Google Maps.</p>
+        <button class="button" type="submit">Update map</button>
+        <button class="button button-outline" type="reset">Clear filters</button>
       </form>
       <section class="section">
         <span class="eyebrow">COMPARE WITH CONFIDENCE</span>
@@ -494,7 +532,7 @@
   }
   if (page === "find") {
     document.querySelector(".notice").textContent =
-      "Directory preview: results are powered by Google Maps. Ever Guide has not independently verified funeral homes, prices, religious accommodations, or staff.";
+      "Search preview: ZIP code and selected preferences are sent to Google Maps when you update the map. These are search terms, not verified provider filters. Confirm services, pricing, accessibility, and availability directly with each funeral home.";
   }
   document.getElementById("addon-menu").addEventListener("click", (e) => {
     const b = e.currentTarget;
@@ -581,7 +619,7 @@
         src="https://maps.google.com/maps?q=funeral%20homes%20Detroit%20Michigan&output=embed"
       >
       </iframe>
-      <p id="map-caption" class="small">
+      <p id="map-caption" class="small" role="status">
         Showing a general Detroit-area map. Enter your ZIP code above to update
         the search.
       </p>
@@ -592,10 +630,15 @@
       e.preventDefault();
       const zip = document.getElementById("directory-zip").value;
       if (!/^\d{5}$/.test(zip)) return;
+      const read = (id) => document.getElementById("directory-" + id).value;
       const term = [
-        "funeral homes",
-        document.getElementById("directory-service").value,
-        document.getElementById("directory-tradition").value,
+        read("type") || "funeral homes",
+        read("service"),
+        read("tradition"),
+        read("access"),
+        read("special"),
+        read("cost"),
+        read("availability"),
         "near",
         zip,
         "Michigan",
@@ -610,9 +653,15 @@
         "https://www.google.com/maps/search/?api=1&query=" +
         encodeURIComponent(term);
       document.getElementById("map-caption").textContent =
-        "Searching near ZIP code " +
-        zip +
-        ". Confirm services, religious accommodations, and prices directly with each provider.";
+        "Search terms: " + term + ". Results are not verified. Contact providers to confirm preferences, costs, and availability.";
+    });
+    search.addEventListener("reset", () => {
+      document.getElementById("funeral-map").src =
+        "https://maps.google.com/maps?q=funeral%20homes%20Detroit%20Michigan&output=embed";
+      document.getElementById("open-full-map").href =
+        "https://www.google.com/maps/search/?api=1&query=funeral+homes+Detroit+Michigan";
+      document.getElementById("map-caption").textContent =
+        "Filters cleared. Showing a general Detroit-area map.";
     });
   }
   const add = document.getElementById("save-home");
