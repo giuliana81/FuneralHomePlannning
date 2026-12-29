@@ -25,7 +25,7 @@ async function save(next){if(saving)return;saving=true;try{const result=await ap
 function change(key,value){return save({...data,[key]:value})}
 function add(key,value){return change(key,[...get(key),{id:id(),...value}])}
 function download(name,body,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-const authNotice='<div class="eg-notice">Development preview. Use test accounts only. In local outbox mode, open the email file in data/mail-outbox to find your link. No real email is sent unless SMTP is configured.</div>';
+const authNotice='<div class="eg-notice">Development preview. Use test accounts only. In local outbox mode, open the email file in data/mail-outbox to find your link. Real email is sent only when a test delivery provider is configured; Resend staging accepts only the configured test inbox.</div>';
 const authStatus='<p id="status" role="status" aria-live="polite" class="eg-status"></p>';
 function authForm(key,operation){
  const f=$('[data-form='+key+']');
