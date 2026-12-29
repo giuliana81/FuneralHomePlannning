@@ -16,7 +16,9 @@ class Mailer:
         parsed = urlsplit(self.base)
         if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost') or parsed.port != port or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password:
             raise RuntimeError('The development server requires a configured loopback base URL.')
-        self.outbox = Path(os.getenv('EVERGUIDE_OUTBOX', str(root/'data'/'mail-outbox')))
+        self.outbox = Path(os.getenv('EVERGUIDE_OUTBOX', str(root/'data'/'mail-outbox'))).resolve()
+        if self.outbox.is_relative_to((root/'public').resolve()):
+            raise RuntimeError('Email outbox must be outside the public directory.')
         if self.mode == 'outbox':
             self.outbox.mkdir(parents=True, exist_ok=True, mode=0o700)
         elif self.mode == 'smtp':

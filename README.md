@@ -69,6 +69,8 @@ Only after choosing a test sender and SMTP provider, set these environment varia
 - `EVERGUIDE_SMTP_TRANSPORT=ssl` (default port 465) or `starttls` (explicitly set `EVERGUIDE_SMTP_PORT=587` if your provider requires it).
 - The configured base URL must still be a local loopback address, so links work on the development machine only.
 
+For the initial SMTP test, Resend is a suggested provider (https://resend.com/docs). Use host `smtp.resend.com`, port `465`, username `resend`, SSL transport, and a sending-only API key stored privately as `EVERGUIDE_SMTP_PASSWORD`. Use a sender address at your verified domain. Do not purchase a domain until the name is decided. For development, the emailed link opens the local server on the same computer; remote users require a deployed HTTPS application. Do not expose the development server to the internet.
+
 No delivery provider is configured or verified by this update. Production needs a verified sending domain, real public HTTPS URL, monitored durable delivery, retry handling and a production server.
 
 ## Safety and launch limitations
@@ -80,7 +82,7 @@ No delivery provider is configured or verified by this update. Production needs 
 - SQLite is not encrypted at rest, and shared members have full workspace read/edit access. Owner-level access controls cover invitations and revocation. Production needs independent security review, full access roles, logging, encryption, secure file processing, retention policy, backup and recovery, verified live email delivery and MFA.
 - Professional workspaces are self-created demonstrations, not verified businesses. No real client intake transmission, live bookings, billing, payments, e-signatures, external messages or integrations are performed.
 - Document inventory tracks statuses only; it is intentionally not a document upload vault.
-- The education guide is rule-based, not generative AI. The memorial is a private editable/printable draft, not a public memorial page. The funeral-home map is the original external search, not a verified directory. Cost estimates are user-entered, not quoted prices.
+- The education guide is rule-based, not generative AI. The memorial is a private editable/printable draft, not a public memorial page. The funeral-home map supports service, tradition, provider type, accessibility/language, special arrangements, cost and availability search terms. These are sent to Google Maps on submit and are not verified provider filters. Cost estimates are user-entered, not quoted prices.
 - Original contact form prepares a message for copying, not sending. Any legal, funeral industry, consumer rights, veteran or Michigan-specific content requires verification and Renee's review before public use.
 - Account deletion removes owned workspaces; shared contributions in other people's workspaces can remain. Export before deletion if needed.
 - Never include the runtime database in a Git commit or distribute it to another person. Backups should use protected storage and a proper retention policy.
