@@ -60,4 +60,26 @@ class AuthTests(unittest.TestCase):
             self.assertNotIn(token,[r[0] for r in c.execute('SELECT digest FROM account_tokens')])
         a.call('/api/verify-email','POST',{'token':token})
 
+    def test_static_host_and_private_files(self):
+        import http.client
+        def status(path,host=None,method='GET'):
+            connection=http.client.HTTPConnection('127.0.0.1',test_api.PORT,timeout=5)
+            try:
+                connection.request(method,path,headers={'Host':host or f'127.0.0.1:{test_api.PORT}'})
+                response=connection.getresponse();response.read();return response.status
+            finally: connection.close()
+        self.assertEqual(status('/find.html'),200)
+        self.assertEqual(status('/find.html','untrusted.example'),403)
+        self.assertEqual(status('/find.html','untrusted.example','HEAD'),403)
+        self.assertEqual(status('/.env'),403)
+        self.assertEqual(status('/api/me',method='HEAD'),405)
+        # Symlink must not expose runtime files; skip on filesystems without support.
+        link=test_api.ROOT/'public'/'_private_test_link'
+        try:
+            link.symlink_to(Path(self.temp.name,'test.db'))
+        except (OSError,NotImplementedError):
+            return
+        try: self.assertEqual(status('/_private_test_link'),403)
+        finally: link.unlink()
+
 if __name__=='__main__': unittest.main()
