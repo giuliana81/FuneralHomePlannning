@@ -6,7 +6,7 @@
 - Generic registration, resend and recovery response; persistent per-IP and per-address request limits.
 - Password reset invalidates every existing session on that account; normal password and workspace membership checks remain.
 - Local-only origin and host checks, CSRF, JSON body limit, request timeout, no-store responses and account page content policy.
-- Local mail outbox, optional authenticated SMTP with TLS. No credentials or runtime data committed.
+- Local mail outbox, optional authenticated SMTP with TLS. No credentials or runtime data committed. Runtime database/outbox cannot be stored inside the public directory; static files reject non-loopback Host values, hidden files and symlinks resolving outside the public directory.
 
 ## Release blockers (do not accept real family information)
 - Replace Python's development HTTP server with an appropriately configured production web framework/server. Do not expose port 8000. Use TLS, secure cookies and HSTS on the verified production domain.
@@ -21,3 +21,11 @@
 - Python HTTP server warning: https://docs.python.org/3/library/http.server.html
 
 This is a release checklist, not a certification or guarantee of production security.
+
+## Proposed implementation sequence
+1. Finalize business name and domain; configure transactional sending (Resend suggested), separately scoped sending credentials, SPF/DKIM and DMARC review. Test delivery to a controlled inbox.
+2. Select a production framework and managed hosting (e.g., Flask or Django behind a production server on Render), managed PostgreSQL, protected secrets, HTTPS-only cookie handling and a staging environment with fictional data.
+3. Port existing authentication and workspace API tests; plan data migrations and rollback, implement role-based access, audit events and tenant isolation; add independent review and browser tests.
+4. Implement monitored durable email queue, rate limiting across instances, encrypted document storage and backups. Conduct privacy and security release review before accepting real family records.
+
+This sequence is a proposal, not a deployment or guarantee. Keep the development-only startup restriction active until a separate production implementation is verified.

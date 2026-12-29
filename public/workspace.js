@@ -138,6 +138,4 @@ function bind(){
  if($('#clear-kiosk'))$('#clear-kiosk').onclick=()=>{document.querySelectorAll('.kiosk-choice').forEach(b=>b.checked=false);kiosk()};
 }
 window.addEventListener('hashchange',()=>{if(/^#(verify|reset)=/.test(location.hash)){init();return}if(me&&current){route=location.hash.slice(1)||'dashboard';render()}});
-$('#gentle').onclick=()=>{const on=document.body.classList.toggle('gentle');$('#gentle').setAttribute('aria-pressed',String(on));$('#gentle').textContent=on?'Standard mode':'Gentle mode';localStorage.setItem('eg-gentle',String(on))};
-if(localStorage.getItem('eg-gentle')==='true'){$('#gentle').setAttribute('aria-pressed','true');$('#gentle').textContent='Standard mode';document.body.classList.add('gentle')}
 init();

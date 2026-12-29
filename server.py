@@ -6,7 +6,10 @@ from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 from account_mail import Mailer
 ROOT=Path(__file__).resolve().parent
-DB=Path(os.getenv('EVERGUIDE_DB',str(ROOT/'data'/'everguide.db')))
+PUBLIC=(ROOT/'public').resolve()
+DB=Path(os.getenv('EVERGUIDE_DB',str(ROOT/'data'/'everguide.db'))).resolve()
+if DB.is_relative_to(PUBLIC):
+    raise RuntimeError('Database must be outside the public directory.')
 DB.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
 PORT=int(os.getenv('PORT','8000'))
 if os.getenv('EVERGUIDE_ENV','development') != 'development':
@@ -102,16 +105,39 @@ class Handler(SimpleHTTPRequestHandler):
         if code==404 and not self.path.startswith('/api/'):
             body=(ROOT/'public'/'404.html').read_bytes(); self.send_response(404); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
         else: super().send_error(code,message,explain)
+    def host_allowed(self):
+        return self.headers.get_all('Host',[]) in ([f'127.0.0.1:{PORT}'],[f'localhost:{PORT}'])
+    def send_head(self):
+        if not self.host_allowed():
+            self.send_error(403); return None
+        requested=Path(self.translate_path(self.path))
+        def allowed(path):
+            resolved=path.resolve()
+            return (path.is_relative_to(PUBLIC) and resolved.is_relative_to(PUBLIC)
+                    and not any(part.startswith('.') for part in path.relative_to(PUBLIC).parts)
+                    and not any(part.startswith('.') for part in resolved.relative_to(PUBLIC).parts))
+        if not allowed(requested):
+            self.send_error(403); return None
+        if requested.is_dir():
+            for name in ('index.html','index.htm'):
+                index=requested/name
+                if index.exists() and not allowed(index):
+                    self.send_error(403); return None
+        return super().send_head()
     def do_GET(self):
         if self.path.startswith('/api/'): self.api('GET')
         else: super().do_GET()
+    def do_HEAD(self):
+        if self.path.startswith('/api/'):
+            self.send_error(405); return
+        super().do_HEAD()
     def do_POST(self): self.api('POST')
     def do_PUT(self): self.api('PUT')
     def do_DELETE(self): self.api('DELETE')
     def api(self,m):
         try:
             path=urlsplit(self.path).path; d={}
-            if self.headers.get('Host') not in (f'127.0.0.1:{PORT}',f'localhost:{PORT}'):
+            if not self.host_allowed():
                 raise Error(403,'Open the local EverGuide address.')
             if m!='GET':
                 if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'): raise Error(403,'Open the local EverGuide address.')
