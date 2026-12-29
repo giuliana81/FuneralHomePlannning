@@ -203,6 +203,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if path=='/api/logout' and m=='POST':
                     c.execute('DELETE FROM sessions WHERE token=?',(sha(tok),)); c.commit(); return self.respond(200,{'ok':True},session_cookie())
                 if not u['email_verified']: raise Error(403,'Verify your email before accessing planning data.')
+                if path=='/api/dev/postgres-check' and m=='POST':
+                    # Existing verified development login and CSRF checks above apply.
+                    # End SQLite transaction before making the optional network call.
+                    c.commit()
+                    from postgres_preview import configured, probe
+                    if not configured():
+                        raise Error(503,'PostgreSQL preview is not configured.')
+                    try:
+                        return self.respond(200,probe())
+                    except Exception:
+                        raise Error(503,'PostgreSQL preview check failed. Check local setup.')
                 if path=='/api/spaces' and m=='GET':
                     return self.respond(200,[dict(r) for r in c.execute('SELECT s.id,s.name,s.kind,s.owner FROM spaces s JOIN members m ON s.id=m.sid WHERE m.uid=? ORDER BY id',(uid,))])
                 if path=='/api/spaces' and m=='POST':
