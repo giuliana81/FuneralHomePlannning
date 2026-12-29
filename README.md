@@ -95,3 +95,30 @@ No delivery provider is configured or verified by this update. Production needs 
 4. Establish consent, role permissions, data handling, privacy policy and legal/industry review.
 5. Integrate and test verified provider data, communications, billing and other services.
 6. Complete independent security testing and a small controlled funeral-home pilot before launch.
+
+## Render web service
+
+Use a Python web service with the repository root as its working directory.
+
+| Setting | Value |
+| --- | --- |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `python server.py` |
+| Health Check Path | `/healthz` |
+
+Render supplies `RENDER=true`, `PORT` and `RENDER_EXTERNAL_URL`. The entry point selects Waitress on Render and keeps the local server on loopback elsewhere. Render terminates HTTPS. Leave `EVERGUIDE_BASE_URL` unset for the Render URL, or set it to the exact verified HTTPS custom origin without a path. Only that host serves content. Check the homepage as well as the health endpoint after deployment.
+
+The default Render preview serves public pages only. Account pages and API calls return 503 by design. Browser-only tools still use browser storage. Use fictional data only. See PRODUCTION_SECURITY.md before considering a real launch.
+
+### Optional account staging
+
+Use a single instance with an attached persistent disk mounted at `/var/data`. Configure these in Render's environment settings before enabling staging.
+
+- `EVERGUIDE_DB=/var/data/everguide.db` (verify the disk mount first, an absolute path alone does not guarantee persistence)
+- `EVERGUIDE_MAIL_MODE=smtp` and `EVERGUIDE_SMTP_HOST`, `EVERGUIDE_SMTP_USER`, `EVERGUIDE_SMTP_PASSWORD`, `EVERGUIDE_SMTP_FROM` from a test SMTP provider. Keep credentials in Render. Use a plan allowing SMTP and persistent disks.
+- Default transport is TLS on port 465. For STARTTLS set `EVERGUIDE_SMTP_TRANSPORT=starttls` and `EVERGUIDE_SMTP_PORT=587`.
+- `EVERGUIDE_ENV=staging` enables the account API with secure cookies and HTTPS email links.
+
+Verify delivery, registration, recovery and persistence across restarts with a controlled test inbox. Mail uses an in-memory queue. IP limits use the proxy peer address and may be shared between visitors. This is for limited testing only.
+
+Run `python -m unittest discover -s tests -v` after installing requirements to include the Render startup tests.

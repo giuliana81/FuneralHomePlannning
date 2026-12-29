@@ -1,10 +1,16 @@
-"""Local development only. Python 3.11+, SQLite, no dependencies."""
+"""EverGuide API and local development server."""
 import os,json,sqlite3,secrets,hashlib,hmac,time,re,threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 from account_mail import Mailer
+RENDER = os.getenv('RENDER') == 'true'
+if __name__ == '__main__' and RENDER:
+    from hosted import run
+    run()
+    raise SystemExit
+
 ROOT=Path(__file__).resolve().parent
 PUBLIC=(ROOT/'public').resolve()
 DB=Path(os.getenv('EVERGUIDE_DB',str(ROOT/'data'/'everguide.db'))).resolve()
@@ -12,9 +18,14 @@ if DB.is_relative_to(PUBLIC):
     raise RuntimeError('Database must be outside the public directory.')
 DB.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
 PORT=int(os.getenv('PORT','8000'))
-if os.getenv('EVERGUIDE_ENV','development') != 'development':
+if RENDER:
+    from hosted import staging_origin
+    ORIGINS = (staging_origin(),)
+elif os.getenv('EVERGUIDE_ENV','development') != 'development':
     raise RuntimeError('This HTTP server is for local development only; production deployment is blocked.')
-MAIL=Mailer(ROOT,PORT)
+else:
+    ORIGINS = (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}')
+MAIL=Mailer(ROOT,PORT, ORIGINS[0] if RENDER else None)
 def db():
     c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row
     c.execute('PRAGMA foreign_keys=ON'); return c
@@ -76,71 +87,16 @@ def consume_token(c,raw,purpose):
     c.execute('DELETE FROM account_tokens WHERE digest=?',(sha(raw),))
     return r['uid']
 def session_cookie(token='',age=0):
-    return f'eg_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}'
+    return f'eg_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if RENDER else '')
 
-class Handler(SimpleHTTPRequestHandler):
-    def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT/'public'),**kw)
-    server_version='EverGuide-dev'
-    sys_version=''
-    def setup(self):
-        super().setup(); self.connection.settimeout(15)
-    def log_message(self,format,*args):
-        # Suppress request targets, which could contain sensitive input.
-        pass
-    def end_headers(self):
-        self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY')
-        self.send_header('Referrer-Policy','no-referrer')
-        if urlsplit(self.path).path in ('/workspace.html','/account.html','/login.html'):
-            self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
-            self.send_header('Cache-Control','no-store')
-            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
-        super().end_headers()
-    def list_directory(self,path): self.send_error(403); return None
-    def respond(self,status,data,cookie=None):
-        body=json.dumps(data,ensure_ascii=False).encode()
-        self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store')
-        if cookie: self.send_header('Set-Cookie',cookie)
-        self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
-    def send_error(self,code,message=None,explain=None):
-        if code==404 and not self.path.startswith('/api/'):
-            body=(ROOT/'public'/'404.html').read_bytes(); self.send_response(404); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
-        else: super().send_error(code,message,explain)
-    def host_allowed(self):
-        return self.headers.get_all('Host',[]) in ([f'127.0.0.1:{PORT}'],[f'localhost:{PORT}'])
-    def send_head(self):
-        if not self.host_allowed():
-            self.send_error(403); return None
-        requested=Path(self.translate_path(self.path))
-        def allowed(path):
-            resolved=path.resolve()
-            return (path.is_relative_to(PUBLIC) and resolved.is_relative_to(PUBLIC)
-                    and not any(part.startswith('.') for part in path.relative_to(PUBLIC).parts)
-                    and not any(part.startswith('.') for part in resolved.relative_to(PUBLIC).parts))
-        if not allowed(requested):
-            self.send_error(403); return None
-        if requested.is_dir():
-            for name in ('index.html','index.htm'):
-                index=requested/name
-                if index.exists() and not allowed(index):
-                    self.send_error(403); return None
-        return super().send_head()
-    def do_GET(self):
-        if self.path.startswith('/api/'): self.api('GET')
-        else: super().do_GET()
-    def do_HEAD(self):
-        if self.path.startswith('/api/'):
-            self.send_error(405); return
-        super().do_HEAD()
-    def do_POST(self): self.api('POST')
-    def do_PUT(self): self.api('PUT')
-    def do_DELETE(self): self.api('DELETE')
+class Api:
     def api(self,m):
         try:
             path=urlsplit(self.path).path; d={}
             if not self.host_allowed():
                 raise Error(403,'Open the local EverGuide address.')
             if m!='GET':
-                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'): raise Error(403,'Open the local EverGuide address.')
+                if self.headers.get('Origin') not in ORIGINS: raise Error(403,'Open the local EverGuide address.')
                 if self.headers.get('Content-Type','').split(';',1)[0].strip().lower()!='application/json': raise Error(415,'JSON required.')
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<=n<=512000: raise Error(413,'Request too large.')
@@ -236,9 +192,67 @@ class Handler(SimpleHTTPRequestHandler):
                     if not hmac.compare_digest(password(password_field(d.get('password')),r['salt']),r['pw']): raise Error(401,'Password incorrect.')
                     c.execute('DELETE FROM spaces WHERE owner=?',(uid,)); c.execute('DELETE FROM users WHERE id=?',(uid,)); c.commit(); return self.respond(200,{'ok':True},session_cookie())
                 raise Error(404,'Not found.')
-        except Error as e: self.respond(e.status,{'error':e.msg})
-        except (ValueError,TypeError,KeyError): self.respond(400,{'error':'Invalid request.'})
-        except Exception as e: print(type(e).__name__,flush=True); self.respond(500,{'error':'Unexpected server error.'})
+        except Error as e: return self.respond(e.status,{'error':e.msg})
+        except (ValueError,TypeError,KeyError): return self.respond(400,{'error':'Invalid request.'})
+        except Exception as e: print(type(e).__name__,flush=True); return self.respond(500,{'error':'Unexpected server error.'})
+
+class Handler(Api,SimpleHTTPRequestHandler):
+    def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT/'public'),**kw)
+    server_version='EverGuide-dev'
+    sys_version=''
+    def setup(self):
+        super().setup(); self.connection.settimeout(15)
+    def log_message(self,format,*args):
+        # Suppress request targets, which could contain sensitive input.
+        pass
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options','nosniff'); self.send_header('X-Frame-Options','DENY')
+        self.send_header('Referrer-Policy','no-referrer')
+        if urlsplit(self.path).path in ('/workspace.html','/account.html','/login.html'):
+            self.send_header('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        super().end_headers()
+    def list_directory(self,path): self.send_error(403); return None
+    def respond(self,status,data,cookie=None):
+        body=json.dumps(data,ensure_ascii=False).encode()
+        self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Cache-Control','no-store')
+        if cookie: self.send_header('Set-Cookie',cookie)
+        self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
+    def send_error(self,code,message=None,explain=None):
+        if code==404 and not self.path.startswith('/api/'):
+            body=(ROOT/'public'/'404.html').read_bytes(); self.send_response(404); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
+        else: super().send_error(code,message,explain)
+    def host_allowed(self):
+        return self.headers.get_all('Host',[]) in ([f'127.0.0.1:{PORT}'],[f'localhost:{PORT}'])
+    def send_head(self):
+        if not self.host_allowed():
+            self.send_error(403); return None
+        requested=Path(self.translate_path(self.path))
+        def allowed(path):
+            resolved=path.resolve()
+            return (path.is_relative_to(PUBLIC) and resolved.is_relative_to(PUBLIC)
+                    and not any(part.startswith('.') for part in path.relative_to(PUBLIC).parts)
+                    and not any(part.startswith('.') for part in resolved.relative_to(PUBLIC).parts))
+        if not allowed(requested):
+            self.send_error(403); return None
+        if requested.is_dir():
+            for name in ('index.html','index.htm'):
+                index=requested/name
+                if index.exists() and not allowed(index):
+                    self.send_error(403); return None
+        return super().send_head()
+    def do_GET(self):
+        if self.path.startswith('/api/'): self.api('GET')
+        else: super().do_GET()
+    def do_HEAD(self):
+        if self.path.startswith('/api/'):
+            self.send_error(405); return
+        super().do_HEAD()
+    def do_POST(self): self.api('POST')
+    def do_PUT(self): self.api('PUT')
+    def do_DELETE(self): self.api('DELETE')
+
 if __name__=='__main__':
     print(f'EverGuide development server: http://127.0.0.1:{PORT}',flush=True)
     ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()

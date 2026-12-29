@@ -10,11 +10,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 class Mailer:
-    def __init__(self, root, port):
+    def __init__(self, root, port, https_origin=None):
         self.mode = os.getenv('EVERGUIDE_MAIL_MODE', 'outbox')
-        self.base = os.getenv('EVERGUIDE_BASE_URL', f'http://127.0.0.1:{port}').rstrip('/')
+        self.base = https_origin or os.getenv('EVERGUIDE_BASE_URL', f'http://127.0.0.1:{port}').rstrip('/')
         parsed = urlsplit(self.base)
-        if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost') or parsed.port != port or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password:
+        if https_origin:
+            if parsed.scheme != 'https':
+                raise RuntimeError('Hosted mail requires HTTPS.')
+        elif parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost') or parsed.port != port or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password:
             raise RuntimeError('The development server requires a configured loopback base URL.')
         self.outbox = Path(os.getenv('EVERGUIDE_OUTBOX', str(root/'data'/'mail-outbox'))).resolve()
         if self.outbox.is_relative_to((root/'public').resolve()):
