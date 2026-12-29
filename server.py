@@ -107,6 +107,13 @@ class Api:
             action=public_actions.get(path) if m=='POST' else None
             email=email_field(d.get('email')) if action in ('register','login','forgot','resend') else ''
             if action: throttle(action,self.client_address[0],email)
+            if email and MAIL.mode == 'resend' and email != MAIL.test_recipient:
+                # Preserve generic account responses and prevent off-list registration.
+                if action == 'register':
+                    return self.respond(200,{'ok':True,'verification_required':True})
+                if action == 'login':
+                    raise Error(401,'Email or password is incorrect.')
+                return self.respond(200,{'ok':True,'message':'If an eligible account exists, a link has been requested.'})
             with db() as c:
                 if m!='GET': c.execute('BEGIN IMMEDIATE')
                 ck=SimpleCookie(); ck.load(self.headers.get('Cookie','')); tok=ck['eg_session'].value if 'eg_session' in ck else ''
