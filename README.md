@@ -122,3 +122,36 @@ Use a single instance with an attached persistent disk mounted at `/var/data`. C
 Verify delivery, registration, recovery and persistence across restarts with a controlled test inbox. Mail uses an in-memory queue. IP limits use the proxy peer address and may be shared between visitors. This is for limited testing only.
 
 Run `python -m unittest discover -s tests -v` after installing requirements to include the Render startup tests.
+
+
+### Resend HTTPS API — controlled staging delivery (free Render compatible)
+
+Resend mode uses an HTTPS request to the provider, not SMTP. It sends only to
+one controlled test inbox and does not require a new Python dependency.
+The default preview still disables the account API. Store credentials only
+in Render Environment settings (never commit an API key).
+
+| Environment variable | Value |
+| --- | --- |
+| `RESEND_API_KEY` | Your sending-only Resend key (secret) |
+| `EVERGUIDE_MAIL_MODE` | `resend` |
+| `EVERGUIDE_RESEND_FROM` | An address on your verified sender domain, e.g. `EverGuide <no-reply@mail.oureverguide.com>` |
+| `EVERGUIDE_RESEND_TEST_RECIPIENT` | Your own controlled inbox; only this email can register or receive account messages in Resend mode |
+| `EVERGUIDE_ENV` | `staging` (only when deliberately enabling account testing) |
+
+For a disposable free-tier demo only, explicitly set
+`EVERGUIDE_EPHEMERAL_STAGING=true` and `EVERGUIDE_DB=/tmp/everguide-staging.db`.
+All test accounts and plans can disappear on restart/redeploy. Never use real
+family data, and do not point this mode at an existing database. For a persistent
+staging setup leave the ephemeral flag unset and configure and verify a real
+disk mounted at /var/data before setting `EVERGUIDE_DB=/var/data/everguide.db`.
+Do not resume a suspended service until the owner approves the temporary test.
+
+Test registration, email verification, resend and password reset in your own
+inbox; after testing, suspend the service again. The provider accepting an
+API request does not establish inbox delivery. Verify manually. Queued mail
+is not durable and delivery failures are logged without sensitive details.
+Do not consider this production-ready or a substitute for managed PostgreSQL,
+backup/restore, launch security or durable delivery monitoring.
+
+Local outbox mode and existing SMTP configuration are unchanged.
