@@ -3,6 +3,7 @@ import json
 import mimetypes
 import os
 import re
+import tempfile
 from email.message import Message
 from http import HTTPStatus
 from pathlib import Path
@@ -20,10 +21,22 @@ def origin():
 
 
 def staging_origin():
-    if (os.getenv('EVERGUIDE_ENV') != 'staging' or
-            os.getenv('EVERGUIDE_MAIL_MODE') != 'smtp' or
-            not Path(os.getenv('EVERGUIDE_DB', '')).is_absolute()):
-        raise RuntimeError('Staging needs SMTP and an absolute EVERGUIDE_DB on a persistent disk.')
+    mode = os.getenv('EVERGUIDE_MAIL_MODE')
+    db_path = Path(os.getenv('EVERGUIDE_DB', ''))
+    if os.getenv('EVERGUIDE_ENV') != 'staging' or mode not in ('smtp', 'resend') or not db_path.is_absolute():
+        raise RuntimeError('Staging requires a mail transport and an absolute database path.')
+    if mode == 'resend':
+        path = db_path.resolve()
+        # Free Render instances have disposable filesystems. Only allow this for
+        # explicitly opted-in, single-inbox, fictional-account testing.
+        ephemeral = os.getenv('EVERGUIDE_EPHEMERAL_STAGING') == 'true'
+        if ephemeral:
+            if not path.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+                raise RuntimeError('Disposable staging requires a temporary database path.')
+        elif not path.is_relative_to(Path('/var/data')):
+            raise RuntimeError('Resend staging requires persistent data storage or explicit disposable staging.')
+        if not os.getenv('EVERGUIDE_RESEND_TEST_RECIPIENT', '').strip():
+            raise RuntimeError('Resend staging requires a controlled test recipient.')
     return origin()
 
 
