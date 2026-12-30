@@ -1,4 +1,4 @@
-"""EverGuide API and local development server."""
+"""HereAfter API and local development server."""
 import os,json,sqlite3,secrets,hashlib,hmac,time,re,threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -94,9 +94,9 @@ class Api:
         try:
             path=urlsplit(self.path).path; d={}
             if not self.host_allowed():
-                raise Error(403,'Open the local EverGuide address.')
+                raise Error(403,'Open the local HereAfter address.')
             if m!='GET':
-                if self.headers.get('Origin') not in ORIGINS: raise Error(403,'Open the local EverGuide address.')
+                if self.headers.get('Origin') not in ORIGINS: raise Error(403,'Open the local HereAfter address.')
                 if self.headers.get('Content-Type','').split(';',1)[0].strip().lower()!='application/json': raise Error(415,'JSON required.')
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<=n<=512000: raise Error(413,'Request too large.')
@@ -205,7 +205,7 @@ class Api:
 
 class Handler(Api,SimpleHTTPRequestHandler):
     def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT/'public'),**kw)
-    server_version='EverGuide-dev'
+    server_version='HereAfter-dev'
     sys_version=''
     def setup(self):
         super().setup(); self.connection.settimeout(15)
@@ -261,5 +261,5 @@ class Handler(Api,SimpleHTTPRequestHandler):
     def do_DELETE(self): self.api('DELETE')
 
 if __name__=='__main__':
-    print(f'EverGuide development server: http://127.0.0.1:{PORT}',flush=True)
+    print(f'HereAfter development server: http://127.0.0.1:{PORT}',flush=True)
     ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()

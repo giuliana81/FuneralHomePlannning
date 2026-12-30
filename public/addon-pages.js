@@ -385,7 +385,7 @@
         >
       </section>`,
     creators: html`<div class="page-heading">
-        <span class="eyebrow">THE PEOPLE BEHIND EVER GUIDE</span>
+        <span class="eyebrow">THE PEOPLE BEHIND HereAfter</span>
         <h1>Meet the creators.</h1>
         <p class="lead">
           Two perspectives, one shared purpose: make information and choices
@@ -399,7 +399,7 @@
           <h2>Renee Hillman</h2>
           <p>
             Renee brings a funeral-industry perspective and mortuary science
-            education to the vision for Ever Guide. Her understanding of death
+            education to the vision for HereAfter. Her understanding of death
             care helps shape resources centered on what families need to know.
           </p>
         </article>
@@ -409,7 +409,7 @@
           <h2>Giuliana Gardner</h2>
           <p>
             Giuliana brings a technology and software-development perspective to
-            Ever Guide, helping turn complex funeral-planning decisions into
+            HereAfter, helping turn complex funeral-planning decisions into
             approachable digital tools.
           </p>
         </article>
@@ -417,7 +417,7 @@
       <section class="section narrow">
         <h2>Why we started</h2>
         <p>
-          Ever Guide grew from a shared conversation about how confusing funeral
+          HereAfter grew from a shared conversation about how confusing funeral
           decisions can feel. Together, we imagined a place where families could
           learn, compare options, and plan thoughtfully without needing to know
           the language of the funeral industry beforehand.
@@ -436,7 +436,7 @@
       <div class="notice">
         Version 1.1 does not have real login accounts. Saved drafts and shortlist
         entries stay in this browser only. They do not sync between devices or
-        send information to Ever Guide or funeral homes.
+        send information to HereAfter or funeral homes.
       </div>
       <div class="choice-grid">
         <article class="choice-panel">
@@ -478,8 +478,8 @@
     <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="index.html"
-          ><img src="everguide_logo.png" alt="" /><span class="brand-text"
-            >EVER GUIDE<small>FUNERAL EDUCATION & PLANNING</small></span
+          ><span class="hereafter-brand-icon" aria-hidden="true"></span><span class="brand-text"
+            >HereAfter<small>FUNERAL EDUCATION & PLANNING</small></span
           ></a
         ><button
           class="menu-toggle"
@@ -504,7 +504,7 @@
     <footer class="site-footer">
       <div class="wrap footer-grid">
         <div>
-          <strong>Ever Guide</strong>
+          <strong>HereAfter</strong>
           <p>Clarity for life's hardest decisions.</p>
           <p class="muted">Independent educational resource · Version 1.1</p>
         </div>
@@ -520,7 +520,7 @@
         </div>
       </div>
       <div class="wrap footer-bottom">
-        © 2026 Ever Guide. Information is educational, not legal, financial,
+        © 2026 HereAfter. Information is educational, not legal, financial,
         medical, or funeral-director advice. State and provider requirements
         differ.
       </div>

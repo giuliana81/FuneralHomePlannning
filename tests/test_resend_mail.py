@@ -13,7 +13,7 @@ from hosted import staging_origin, create_app
 SETTINGS = {
     'EVERGUIDE_MAIL_MODE': 'resend',
     'RESEND_API_KEY': 'fake-key-for-offline-test',
-    'EVERGUIDE_RESEND_FROM': 'EverGuide <no-reply@example.test>',
+    'EVERGUIDE_RESEND_FROM': 'HereAfter <no-reply@example.test>',
     'EVERGUIDE_RESEND_TEST_RECIPIENT': 'tester@example.test',
     'EVERGUIDE_ENV': 'staging',
     'RENDER_EXTERNAL_URL': 'https://example.test',

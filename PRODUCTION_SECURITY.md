@@ -1,4 +1,4 @@
-# EverGuide — authentication security and release gate
+# HereAfter — authentication security and release gate
 
 ## Implemented in development
 - Verify ownership before allowing access to workspace data. Existing accounts migrate to unverified without deleting data.

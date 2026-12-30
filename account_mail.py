@@ -54,10 +54,10 @@ class Mailer:
         # Fragment keeps the token out of server URL logs. Not an automatic GET action.
         url = self.base + '/workspace.html#' + purpose + '=' + token
         msg = EmailMessage()
-        msg['From'] = self.sender if self.mode in ('smtp', 'resend') else 'everguide@example.test'
+        msg['From'] = self.sender if self.mode in ('smtp', 'resend') else 'hereafter@example.test'
         msg['To'] = address
-        msg['Subject'] = 'Verify your EverGuide email' if purpose == 'verify' else 'Reset your EverGuide password'
-        msg.set_content(('Confirm your EverGuide email within 24 hours.' if purpose == 'verify' else 'Reset your EverGuide password within 30 minutes.') + '\n\n' + url + '\n\nIf you did not request this, you can ignore this message. This is a development build; use only test accounts.')
+        msg['Subject'] = 'Verify your HereAfter email' if purpose == 'verify' else 'Reset your HereAfter password'
+        msg.set_content(('Confirm your HereAfter email within 24 hours.' if purpose == 'verify' else 'Reset your HereAfter password within 30 minutes.') + '\n\n' + url + '\n\nIf you did not request this, you can ignore this message. This is a development build; use only test accounts.')
         try:
             self.queue.put_nowait(msg)
         except queue.Full:
@@ -105,7 +105,7 @@ class Mailer:
             connection.request('POST', '/emails', payload, {
                 'Authorization': 'Bearer ' + self.api_key,
                 'Content-Type': 'application/json',
-                'User-Agent': 'EverGuide-Staging/1.0',
+                'User-Agent': 'HereAfter-Staging/1.0',
             })
             response = connection.getresponse()
             if not 200 <= response.status < 300:
