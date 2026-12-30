@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 from account_mail import Mailer
+from staging_db import backend, database, verify_runtime
 RENDER = os.getenv('RENDER') == 'true'
 if __name__ == '__main__' and RENDER:
     from hosted import run
@@ -14,9 +15,10 @@ if __name__ == '__main__' and RENDER:
 ROOT=Path(__file__).resolve().parent
 PUBLIC=(ROOT/'public').resolve()
 DB=Path(os.getenv('EVERGUIDE_DB',str(ROOT/'data'/'everguide.db'))).resolve()
-if DB.is_relative_to(PUBLIC):
-    raise RuntimeError('Database must be outside the public directory.')
-DB.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+if backend()=='sqlite':
+    if DB.is_relative_to(PUBLIC):
+        raise RuntimeError('Database must be outside the public directory.')
+    DB.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
 PORT=int(os.getenv('PORT','8000'))
 if RENDER:
     from hosted import staging_origin
@@ -26,21 +28,25 @@ elif os.getenv('EVERGUIDE_ENV','development') != 'development':
 else:
     ORIGINS = (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}')
 MAIL=Mailer(ROOT,PORT, ORIGINS[0] if RENDER else None)
-def db():
-    c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row
-    c.execute('PRAGMA foreign_keys=ON'); return c
-with db() as c:
-    c.executescript("""
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,pw TEXT);
-CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users ON DELETE CASCADE,csrf TEXT,expiry INTEGER);
-CREATE TABLE IF NOT EXISTS spaces(id INTEGER PRIMARY KEY,name TEXT,kind TEXT,owner INTEGER REFERENCES users,data TEXT DEFAULT '{}',rev INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS members(sid INTEGER REFERENCES spaces ON DELETE CASCADE,uid INTEGER REFERENCES users ON DELETE CASCADE,PRIMARY KEY(sid,uid));
-CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY,sid INTEGER REFERENCES spaces ON DELETE CASCADE,expiry INTEGER);
-CREATE TABLE IF NOT EXISTS account_tokens(digest TEXT PRIMARY KEY,uid INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,purpose TEXT NOT NULL,expiry INTEGER NOT NULL,UNIQUE(uid,purpose));
-CREATE TABLE IF NOT EXISTS auth_limits(key TEXT PRIMARY KEY,window INTEGER NOT NULL,count INTEGER NOT NULL);
-""")
-    if 'email_verified' not in {r['name'] for r in c.execute('PRAGMA table_info(users)')}:
-        c.execute('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0')
+def db(): return database(DB)
+if backend()=='postgres':
+    try:
+        verify_runtime()
+    except Exception:
+        raise RuntimeError("PostgreSQL staging preflight failed; check private connection and schema settings.") from None
+else:
+    with db() as c:
+        c.executescript("""
+    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,pw TEXT);
+    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users ON DELETE CASCADE,csrf TEXT,expiry INTEGER);
+    CREATE TABLE IF NOT EXISTS spaces(id INTEGER PRIMARY KEY,name TEXT,kind TEXT,owner INTEGER REFERENCES users,data TEXT DEFAULT '{}',rev INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS members(sid INTEGER REFERENCES spaces ON DELETE CASCADE,uid INTEGER REFERENCES users ON DELETE CASCADE,PRIMARY KEY(sid,uid));
+    CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY,sid INTEGER REFERENCES spaces ON DELETE CASCADE,expiry INTEGER);
+    CREATE TABLE IF NOT EXISTS account_tokens(digest TEXT PRIMARY KEY,uid INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,purpose TEXT NOT NULL,expiry INTEGER NOT NULL,UNIQUE(uid,purpose));
+    CREATE TABLE IF NOT EXISTS auth_limits(key TEXT PRIMARY KEY,"window" INTEGER NOT NULL,count INTEGER NOT NULL);
+    """)
+        if 'email_verified' not in {r['name'] for r in c.execute('PRAGMA table_info(users)')}:
+            c.execute('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0')
 def sha(s): return hashlib.sha256(s.encode()).hexdigest()
 def password(p,s): return hashlib.scrypt(p.encode(),salt=bytes.fromhex(s),n=16384,r=8,p=1).hex()
 class Error(Exception):
@@ -66,14 +72,14 @@ def throttle(action,ip,email=''):
     now=int(time.time()); window=now//900
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
-        c.execute('DELETE FROM auth_limits WHERE window<?',(window-1,))
+        c.execute('DELETE FROM auth_limits WHERE "window"<?',(window-1,))
         keys=[(sha(action+':ip:'+ip),60 if action=='login' else 30)]
         if email: keys.append((sha(action+':email:'+email),8 if action=='login' else 4))
         for key,limit in keys:
-            r=c.execute('SELECT window,count FROM auth_limits WHERE key=?',(key,)).fetchone()
+            r=c.execute('SELECT "window",count FROM auth_limits WHERE key=?',(key,)).fetchone()
             if r and r['window']==window and r['count']>=limit:
                 raise Error(429,'Too many attempts. Try again later.')
-            c.execute('INSERT INTO auth_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window=excluded.window THEN count+1 ELSE 1 END,window=excluded.window',(key,window))
+            c.execute('INSERT INTO auth_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN auth_limits."window"=excluded."window" THEN auth_limits.count+1 ELSE 1 END,"window"=excluded."window"',(key,window))
 def issue_token(c,uid,purpose):
     raw=secrets.token_urlsafe(32)
     c.execute('DELETE FROM account_tokens WHERE expiry<=? OR (uid=? AND purpose=?)',(int(time.time()),uid,purpose))
@@ -128,8 +134,8 @@ class Api:
                         if r:
                             # Same public response for existing and new accounts.
                             return self.respond(200,{'ok':True,'verification_required':True})
-                        uid=c.execute('INSERT INTO users(email,name,salt,pw) VALUES(?,?,?,?)',(email,name,salt,hashed)).lastrowid
-                        sid=c.execute("INSERT INTO spaces(name,kind,owner) VALUES('My planning space','family',?)",(uid,)).lastrowid
+                        uid=c.execute('INSERT INTO users(email,name,salt,pw) VALUES(?,?,?,?) RETURNING id',(email,name,salt,hashed)).fetchone()['id']
+                        sid=c.execute("INSERT INTO spaces(name,kind,owner) VALUES('My planning space','family',?) RETURNING id",(uid,)).fetchone()['id']
                         c.execute('INSERT INTO members VALUES(?,?)',(sid,uid))
                         raw=issue_token(c,uid,'verify')
                         c.commit(); MAIL.send(email,'verify',raw)
@@ -170,12 +176,12 @@ class Api:
                     return self.respond(200,[dict(r) for r in c.execute('SELECT s.id,s.name,s.kind,s.owner FROM spaces s JOIN members m ON s.id=m.sid WHERE m.uid=? ORDER BY id',(uid,))])
                 if path=='/api/spaces' and m=='POST':
                     if d.get('kind') not in ('family','professional'): raise Error(400,'Choose a workspace type.')
-                    sid=c.execute('INSERT INTO spaces(name,kind,owner) VALUES(?,?,?)',(field(d.get('name')),d['kind'],uid)).lastrowid
+                    sid=c.execute('INSERT INTO spaces(name,kind,owner) VALUES(?,?,?) RETURNING id',(field(d.get('name')),d['kind'],uid)).fetchone()['id']
                     c.execute('INSERT INTO members VALUES(?,?)',(sid,uid)); c.commit(); return self.respond(201,{'id':sid})
                 if path=='/api/join' and m=='POST':
                     code=sha(field(d.get('code'),80)); r=c.execute('SELECT * FROM invites WHERE code=? AND expiry>?',(code,int(time.time()))).fetchone()
                     if not r: raise Error(404,'Invalid or expired invitation.')
-                    c.execute('INSERT OR IGNORE INTO members VALUES(?,?)',(r['sid'],uid)); c.execute('DELETE FROM invites WHERE code=?',(code,)); c.commit(); return self.respond(200,{'id':r['sid']})
+                    c.execute('INSERT INTO members VALUES(?,?) ON CONFLICT(sid,uid) DO NOTHING',(r['sid'],uid)); c.execute('DELETE FROM invites WHERE code=?',(code,)); c.commit(); return self.respond(200,{'id':r['sid']})
                 x=re.fullmatch(r'/api/spaces/(\d+)(?:/(invite|members))?',path)
                 if x:
                     sid=int(x[1]); action=x[2]; r=space(c,uid,sid)
@@ -263,3 +269,4 @@ class Handler(Api,SimpleHTTPRequestHandler):
 if __name__=='__main__':
     print(f'HereAfter development server: http://127.0.0.1:{PORT}',flush=True)
     ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()
+

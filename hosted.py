@@ -23,6 +23,11 @@ def origin():
 def staging_origin():
     mode = os.getenv('EVERGUIDE_MAIL_MODE')
     db_path = Path(os.getenv('EVERGUIDE_DB', ''))
+    from staging_db import backend
+    if backend()=='postgres':
+        if os.getenv('EVERGUIDE_ENV')!='staging' or mode!='resend' or not os.getenv('EVERGUIDE_RESEND_TEST_RECIPIENT','').strip():
+            raise RuntimeError('PostgreSQL runtime requires controlled-inbox staging.')
+        return origin()
     if os.getenv('EVERGUIDE_ENV') != 'staging' or mode not in ('smtp', 'resend') or not db_path.is_absolute():
         raise RuntimeError('Staging requires a mail transport and an absolute database path.')
     if mode == 'resend':
@@ -113,3 +118,4 @@ def run():
     from waitress import serve
     serve(create_app(), host='0.0.0.0', port=int(os.environ.get('PORT', '10000')),
           max_request_body_size=512000, channel_timeout=30)
+
