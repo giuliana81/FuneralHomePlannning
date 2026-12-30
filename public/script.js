@@ -1,4 +1,4 @@
-/* Ever Guide Version 1: everything here runs client-side, without a server. */
+/* HereAfter Version 1: everything here runs client-side, without a server. */
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s),

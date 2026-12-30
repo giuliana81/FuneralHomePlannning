@@ -59,7 +59,7 @@ class RenderTests(unittest.TestCase):
 
     def test_preview(self):
         self.start()
-        self.assertIn(b'Ever Guide', self.check('/', 200))
+        self.assertIn(b'HereAfter', self.check('/', 200))
         self.check('/style.css', 200)
         self.check('/', 403, host='other.example.test')
         self.check('/%2e%2e/server.py', 404)

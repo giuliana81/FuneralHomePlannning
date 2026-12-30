@@ -1,13 +1,13 @@
-# EverGuide — Version 5 development build
+# HereAfter — Version 5 development build
 
 Built from Giuliana's supplied `Version 1.zip`, preserving the original Mulberry & Blush design (#563D50, #AB859B, #E6CFCF), logo, photography, educational guides, existing arrangement builder, funeral home search, checklist and calculator. This is a separate project, not a modification of the uploaded ZIP, ClickUp binder, or live hosted website.
 
 ## Start on Windows (VS Code)
 
-1. Extract the ZIP to a new folder. Open **EverGuide_V5** in VS Code.
+1. Extract the ZIP to a new folder. Open the project folder in VS Code (existing folders may still use the former name).
 2. Install Python 3.11 or newer if it isn't already installed. In the VS Code terminal, check `py --version`.
 3. Run `py server.py` from the folder containing server.py. Or double-click `START_WINDOWS.bat`.
-4. Open **http://127.0.0.1:8000** in your browser. Keep the terminal open while using EverGuide.
+4. Open **http://127.0.0.1:8000** in your browser. Keep the terminal open while using HereAfter.
 5. Create a development account with a fictional email (for example family@example.test) and a unique test password at least 12 characters long. Open the newest verification message in `data/mail-outbox/` (an .eml file), open its link, confirm your email, then sign in. No real email is sent by default. Existing accounts must also verify; their planning data is retained.
 6. For the funeral professional prototype: open the Planning Space → Settings → Create a workspace → choose professional. Switch between workspaces using the dropdown.
 7. For testing family collaboration on this same computer: open a second browser profile or private window, create another fictional account, generate a single-use invitation from Family Circle, and enter that code in the second account's Settings → Join an existing workspace. The invitation is valid for 24 hours.
@@ -135,7 +135,7 @@ in Render Environment settings (never commit an API key).
 | --- | --- |
 | `RESEND_API_KEY` | Your sending-only Resend key (secret) |
 | `EVERGUIDE_MAIL_MODE` | `resend` |
-| `EVERGUIDE_RESEND_FROM` | An address on your verified sender domain, e.g. `EverGuide <no-reply@mail.oureverguide.com>` |
+| `EVERGUIDE_RESEND_FROM` | An address on your verified sender domain, e.g. `HereAfter <no-reply@mail.oureverguide.com>` |
 | `EVERGUIDE_RESEND_TEST_RECIPIENT` | Your own controlled inbox; only this email can register or receive account messages in Resend mode |
 | `EVERGUIDE_ENV` | `staging` (only when deliberately enabling account testing) |
 
@@ -155,3 +155,7 @@ Do not consider this production-ready or a substitute for managed PostgreSQL,
 backup/restore, launch security or durable delivery monitoring.
 
 Local outbox mode and existing SMTP configuration are unchanged.
+
+## Brand transition
+
+HereAfter is the current product name. The prior EverGuide branding is retained only in historical records and compatibility identifiers: existing `EVERGUIDE_*` environment variables, SQLite file paths, `everguide-v1:` browser storage keys, and the existing verified email domain remain unchanged. This prevents breaking saved plans, account data, and the deployment. Update the sender display name to `HereAfter` on the existing verified domain; switch domains separately after registration and verification. The original logo asset is retained, with only its symbol displayed as an interim mark; final logo selection is separate.

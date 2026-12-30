@@ -1,4 +1,4 @@
-# EverGuide V5 feature coverage
+# HereAfter V5 feature coverage
 
 This is a meaningful **V5 development prototype**, not an exhaustive or production-ready implementation of all 331 ClickUp roadmap entries.
 

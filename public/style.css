@@ -1,9 +1,9 @@
-/* Ever Guide V1 | Mulberry & Blush palette
+/* HereAfter V1 | Mulberry & Blush palette
    Primary #563D50 | Secondary #AB859B | Blush #E6CFCF
    Background #FBF7F5 | Text #443941
    All styles remain in this file for easy editing in VS Code. */
 
-/* Ever Guide V1 — standalone, responsive, accessible stylesheet */
+/* HereAfter V1 — standalone, responsive, accessible stylesheet */
 :root {
   --ink: #563d50;
   --ink-strong: #443941;
@@ -1465,3 +1465,6 @@ input:focus-visible {
   .nav-dropdown { position: static; box-shadow: none; margin-left: 14px; }
   .nav-links { max-height: calc(100dvh - 74px); overflow-y: auto; }
 }
+
+/* Interim HereAfter identity: retain the original symbol without its obsolete wordmark. */
+.hereafter-brand-icon{display:inline-block;flex:0 0 45px;width:45px;height:45px;background-image:url('everguide_logo.png');background-size:300% 300%;background-position:45% 37.5%;background-repeat:no-repeat;border-radius:5px;}

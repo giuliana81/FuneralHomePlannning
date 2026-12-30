@@ -8,7 +8,7 @@
             <div class="nav-dropdown">
               <a href="resources.html">Resources</a>
               <a href="next.html">Where to Begin</a>
-              <a href="compass.html">EverGuide Compass</a>
+              <a href="compass.html">HereAfter Compass</a>
               <a href="education.html">Education Library</a>
             </div>
           </div>
