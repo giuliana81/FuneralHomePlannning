@@ -26,3 +26,29 @@
 @media(max-width:520px){.eg-grid,.eg-grid.three{grid-template-columns:1fr}.eg-card,.eg-panel{padding:16px}.eg-header{padding:12px}.eg-brand small{font-size:8px}.eg-sidebar nav a{padding:8px;font-size:.86rem}}
 @media print{.eg-header,.eg-sidebar,.eg-footer,.eg-actions,button{display:none!important}.eg-shell{display:block}.eg-panel,.eg-card{box-shadow:none;break-inside:avoid}}
 .v5 dialog{width:min(540px,calc(100vw - 32px));max-height:85vh;overflow:auto;margin:auto}.v5 dialog::backdrop{background:#392b36a0}
+
+/* Arrangement and deliberately limited funeral-preference handoff. */
+.eg-preference-fieldset{display:grid;gap:14px;border:1px solid var(--eg-edge);border-radius:12px;margin:0 0 12px;padding:16px;min-width:0}
+.eg-preference-fieldset legend{font-weight:700;color:var(--eg-ink);padding:0 6px}
+.eg-preference-choice{display:flex;align-items:flex-start;gap:10px;margin:8px 0 14px;line-height:1.45}
+.eg-preference-choice input{width:18px;height:18px;flex:none;accent-color:var(--eg-ink)}
+.eg-preference-document{padding:clamp(18px,4vw,44px);overflow-wrap:anywhere}
+.eg-preference-brand{font-family:Georgia,serif;font-size:1.5rem;color:var(--eg-ink);letter-spacing:.05em;margin-bottom:15px}
+.eg-preference-document h2{font-size:clamp(1.45rem,3vw,2.1rem);font-family:Georgia,serif;margin-bottom:8px}
+.eg-preference-meta{font-size:.85rem;color:var(--eg-muted);border-bottom:1px solid var(--eg-edge);padding-bottom:15px}
+.eg-preference-section{margin-top:24px}
+.eg-preference-section h3{font-size:1.05rem;color:var(--eg-ink);border-bottom:1px solid var(--eg-edge);padding-bottom:7px;margin-bottom:8px}
+.eg-preference-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:10px;padding:8px 0;border-bottom:1px solid #f1e8ec}
+.eg-preference-row dt{font-weight:700;font-size:.87rem;color:var(--eg-ink)}
+.eg-preference-row dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.eg-preference-disclaimer{margin-top:24px;font-size:.84rem;line-height:1.6;border-top:1px solid var(--eg-edge);padding-top:10px}
+@media(max-width:520px){.eg-preference-row{grid-template-columns:1fr;gap:3px}}
+@media print{
+ body:has(#preference-document){background:white!important;color:#222!important}
+ body:has(#preference-document) > :not(#main),body:has(#preference-document) #app > :not(.eg-shell),body:has(#preference-document) .eg-shell > aside,body:has(#preference-document) .eg-shell > div > :not(#screen),body:has(#preference-document) #screen > :not(#preference-document){display:none!important}
+ body:has(#preference-document) #main{display:block;max-width:none;margin:0;padding:0;min-height:0}
+ #preference-document{border:0;box-shadow:none;padding:0;margin:0;break-inside:auto;overflow:visible}
+ #preference-document .eg-preference-row{break-inside:avoid;grid-template-columns:1fr 2fr}
+ #preference-document h3{break-after:avoid}
+ #preference-document .eg-preference-disclaimer{break-inside:avoid}
+}
